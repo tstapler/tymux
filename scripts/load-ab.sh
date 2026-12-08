@@ -15,8 +15,9 @@ if [[ "${1:-}" == "-r" ]]; then rounds="$2"; shift 2; fi
 (($# >= 1)) || { echo "usage: $0 [-r ROUNDS] label=path ..." >&2; exit 2; }
 
 cd "$(dirname "$0")/.."
-cargo test --release -p tymux-e2e --test load_latency_e2e --no-run >&2
-test_bin="$(ls -t target/release/deps/load_latency_e2e-* | grep -v '\.d$' | head -1)"
+# ask Cargo for the path: where it puts test binaries varies by version and config
+test_bin="$(cargo test --release -p tymux-e2e --test load_latency_e2e --no-run --message-format=json-render-diagnostics |
+  grep -o '"executable":"[^"]*/load_latency_e2e-[^"]*"' | cut -d'"' -f4)"
 out="$(mktemp -t load-ab.XXXXXX)"
 specs=("$@")
 
