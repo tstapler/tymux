@@ -1640,16 +1640,14 @@ mod tests {
     /// alongside this test binary's own profile directory.
     fn workspace_bin(name: &str) -> std::path::PathBuf {
         let exe = std::env::current_exe().expect("current test exe path");
-        let deps_dir = exe.parent().expect("test exe has a parent dir");
-        // Integration/unit test binaries build into target/<profile>/deps/;
-        // the workspace's own binary targets land one level up.
-        let profile_dir = deps_dir.parent().expect("deps dir has a parent dir");
-        let candidate = profile_dir.join(name);
-        assert!(
-            candidate.exists(),
-            "expected workspace binary at {candidate:?} — run `cargo build --workspace` first"
-        );
-        candidate
+        // search upward: how deep Cargo puts test binaries under target/<profile>/ varies by version
+        exe.ancestors()
+            .skip(1)
+            .map(|dir| dir.join(name))
+            .find(|candidate| candidate.is_file())
+            .unwrap_or_else(|| {
+                panic!("no workspace binary {name} above {exe:?} — run `cargo build --workspace` first")
+            })
     }
 
     /// A real `tymuxd` subprocess bound non-loopback with `TYMUXD_TOKEN`
