@@ -85,7 +85,7 @@ jobs:
           export V="${GITHUB_REF_NAME#v}"
           perl -0pi -e 's/^version = "[^"]*"/version = "$ENV{V}"/m' Cargo.toml
           [ "$(cargo metadata --no-deps --format-version=1 | jq -r '.packages[0].version')" = "$V" ]
-      - uses: tstapler/gha-actions/setup-protoc@6676d174fa2416de1317846dea21d4b024ca81b6 # gha-actions main, includes setup-buf/setup-protoc (#1)
+      - uses: tstapler/gha-actions/setup-protoc@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
       # aarch64-unknown-linux-musl needs a cross linker the ubuntu-latest
       # runner doesn't ship by default (unlike x86_64-unknown-linux-musl,
       # which only needs musl-tools) — this action wires up the right
@@ -145,7 +145,7 @@ jobs:
           cat "$RUNNER_TEMP/tymux.rb"
           echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - if: steps.gate.outputs.enabled == 'true'
-        uses: tstapler/gha-actions/publish-homebrew-formula@6676d174fa2416de1317846dea21d4b024ca81b6 # gha-actions main, includes publish-homebrew-formula (#2)
+        uses: tstapler/gha-actions/publish-homebrew-formula@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
         with:
           client-id: ${{ vars.HOMEBREW_TAP_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_TAP_APP_PRIVATE_KEY }}
