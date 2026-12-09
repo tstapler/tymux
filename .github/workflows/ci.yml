@@ -205,10 +205,11 @@ jobs:
         run: scripts/bench.sh --quick --out "$RUNNER_TEMP/quick.json"
       - name: benchmark claims still hold
         run: cargo run -p tymux-bench -- gate --results "$RUNNER_TEMP/quick.json"
+      # benchdiff only reads files inside the workspace, so its inputs are written there, not to RUNNER_TEMP.
       # Advisory trend report: compares this quick run with the last one from
       # main (cached below). Never fails the job; the gate above keeps that role.
       - name: export quick run for benchdiff
-        run: cargo run -p tymux-bench -- export --results "$RUNNER_TEMP/quick.json" --out "$RUNNER_TEMP/head.json"
+        run: cargo run -p tymux-bench -- export --results "$RUNNER_TEMP/quick.json" --out "$GITHUB_WORKSPACE/bench-head.json"
       - name: restore main baseline
         uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
@@ -219,7 +220,7 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: tstapler/benchdiff@3921c948d6d9cbc538a62d3808d979c06cc13a94 # v0.1.0
         with:
-          head: ${{ runner.temp }}/head.json
+          head: bench-head.json
           base: ${{ hashFiles('bench-base/benchdiff.json') != '' && 'bench-base/benchdiff.json' || '' }}
           format: benchdiff
           base-format: benchdiff
@@ -233,7 +234,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           mkdir -p bench-base
-          cp "$RUNNER_TEMP/head.json" bench-base/benchdiff.json
+          cp bench-head.json bench-base/benchdiff.json
       - name: cache baseline (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
