@@ -2455,6 +2455,13 @@ mod tests {
         assert_eq!(pane.exit_code(), Some(0));
     }
 
+    /// Keeps a test script's child alive after it prints. On macOS the kernel discards unread pty
+    /// output when the last slave fd closes, so a child that exits at once can lose its output to
+    /// the reader thread under load; a lingering child makes `wait_for_grid_text` deterministic.
+    fn linger(script: &str) -> String {
+        format!("{script}\nsleep 5")
+    }
+
     fn wait_for_grid_text(pane: &Pane, needle: &str) -> bool {
         let deadline = Instant::now() + Duration::from_secs(5);
         while Instant::now() < deadline {
@@ -2501,16 +2508,21 @@ mod tests {
         dir.join(name)
     }
 
-    /// No shell between the request and `exec`: `printf` (a real binary on
-    /// PATH, not a builtin here) prints each argv entry on its own line, so
-    /// anything a shell would have split, expanded or unquoted shows up raw.
+    /// No shell between the request and `exec` of the child: the awkward entries are the child's
+    /// own argv, so anything the daemon had split, expanded or unquoted shows up raw when the
+    /// child (`sh -c 'printf "$@"'`, a real binary on PATH) prints each entry on its own line.
     #[cfg(unix)]
     #[test]
     fn spawn_should_deliver_awkward_args_unmangled_without_a_shell() {
         let from_file = tmp_path("prompt");
         std::fs::write(&from_file, "file \"arg\" $HOME `id` 'x' ; & *").unwrap();
         let launch = Launch {
+            // `sh` receives the awkward entries as its own argv and `printf "$@"` reprints them
+            // raw; it then lingers so macOS cannot discard the output at exit.
             args: vec![
+                "-c".into(),
+                linger("printf \"$@\""),
+                "sh".into(),
                 "<%s>\n".into(),
                 "a b".into(),
                 "it's \"q\"".into(),
@@ -2522,7 +2534,7 @@ mod tests {
             )],
             ..Launch::default()
         };
-        let pane = Pane::spawn_launch("printf", &launch, None, None, 24, 200).unwrap();
+        let pane = Pane::spawn_launch("/bin/sh", &launch, None, None, 24, 200).unwrap();
         for expected in [
             "<a b>",
             "<it's \"q\">",
@@ -2544,10 +2556,11 @@ mod tests {
         let launch = Launch {
             args: vec![
                 "-c".into(),
-                "echo OUT-$((40+2)); echo ERR-$((40+2)) >&2; \
-                 if [ -t 2 ]; then echo STDERR-TTY; else echo STDERR-NOTTY; fi; \
-                 if [ -t 1 ]; then echo STDOUT-TTY; fi"
-                    .into(),
+                linger(
+                    "echo OUT-$((40+2)); echo ERR-$((40+2)) >&2; \
+                     if [ -t 2 ]; then echo STDERR-TTY; else echo STDERR-NOTTY; fi; \
+                     if [ -t 1 ]; then echo STDOUT-TTY; fi",
+                ),
             ],
             stderr_path: Some(log.display().to_string()),
             ..Launch::default()
@@ -2630,8 +2643,16 @@ mod tests {
                       if [ -t 2 ]; then echo STDERR-TTY; fi; \
                       read -r line; echo GOT-$line; \
                       if read -r more; then echo MORE; else echo EOF-SEEN; fi";
-        let pane = Pane::spawn_launch("/bin/sh", &stdin_launch(script, &input), None, None, 24, 80)
-            .unwrap();
+        let script = linger(script);
+        let pane = Pane::spawn_launch(
+            "/bin/sh",
+            &stdin_launch(&script, &input),
+            None,
+            None,
+            24,
+            80,
+        )
+        .unwrap();
         for expected in [
             "STDIN-NOTTY",
             "STDOUT-TTY",
@@ -2782,7 +2803,7 @@ mod tests {
     fn spawn_should_start_in_home_when_requested_cwd_is_not_a_directory() {
         let home = std::env::var("HOME").expect("HOME set");
         let launch = Launch {
-            args: vec!["-c".into(), "echo CWD-$(pwd)-END".into()],
+            args: vec!["-c".into(), linger("echo CWD-$(pwd)-END")],
             ..Launch::default()
         };
         let pane = Pane::spawn_launch(
