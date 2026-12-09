@@ -76,7 +76,7 @@ fn sh_launch(script: &str) -> Launch {
 /// can tell "restarted and running" from "restarted and already dead again".
 fn fail_once_then_run(marker: &Path, code: i32) -> Launch {
     sh_launch(&format!(
-        "if [ -e '{m}' ]; then echo second-run; exec sleep 300; else touch '{m}'; echo first-run; exit {code}; fi",
+        "if [ -e '{m}' ]; then echo second-run; exec sleep 300; else touch '{m}'; echo first-run; sleep 0.3; exit {code}; fi",
         m = marker.display()
     ))
 }
@@ -419,7 +419,7 @@ async fn the_default_policy_should_leave_an_exit_exactly_as_it_always_was() {
     let rig = rig();
     let (session, id) = create(
         &rig,
-        sh_launch("echo bye; exit 4"),
+        sh_launch("echo bye; sleep 0.3; exit 4"),
         RestartPolicy::default(),
     );
     let p = pane(&rig, id);
