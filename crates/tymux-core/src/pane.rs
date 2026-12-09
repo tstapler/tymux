@@ -1885,7 +1885,7 @@ mod tests {
         let launch = Launch {
             args: vec![
                 "-c".into(),
-                "stty raw -echo; printf '\\033[c'; dd bs=1 count=4 2>/dev/null | od -An -c; exit 0"
+                "stty raw -echo; printf '\\033[c'; dd bs=1 count=4 2>/dev/null | od -An -c; sleep 0.3; exit 0"
                     .into(),
             ],
             ..Launch::default()
