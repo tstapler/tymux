@@ -13,3 +13,7 @@
 
 # Claude Code session runtime state, not project content
 /.claude/scheduled_tasks.lock
+
+# benchdiff inputs written by the bench workflows
+/bench-head.json
+/termbench-out/
